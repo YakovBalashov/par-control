@@ -318,7 +318,7 @@ void SNDNavigation::GoTo(double aX, double aY, double aYaw, bool slowDown = true
       double goalY = aY;
       double goalA = aYaw;
 
-      DEBUG("Goal at: " << goalX << "," << goalY);
+      // DEBUG("Goal at: " << goalX << "," << goalY);
 
 			distToGoal = std::max(0.01,sqrt( pow(goalX - global.x,2) + pow(goalY-global.y,2)));
 			radToGoal = normalize(atan2( (goalY-global.y)/distToGoal, (goalX-global.x)/distToGoal ) - global.heading);
@@ -922,7 +922,7 @@ void SNDNavigation::GoTo(double aX, double aY, double aYaw, bool slowDown = true
 			newSpeed *= limit((minObsDist-R)/safetyDistMax,0.0,1.0);
 			newSpeed *= limit((M_PI/6.0 - fabs(theta))/(M_PI/6.0),0.0,1.0);
 
-			DEBUG("Theta: " << theta << " (" << iSTheta << ")  Vel:  " << newSpeed << ",  Turn: " << newTurnRate);
+			// DEBUG("Theta: " << theta << " (" << iSTheta << ")  Vel:  " << newSpeed << ",  Turn: " << newTurnRate);
 			
 			// write commands to robot
       robot.setVelocities(newSpeed, newTurnRate);

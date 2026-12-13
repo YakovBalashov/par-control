@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 #include "snd.h"
+#include "canvas.h"
 
 #include "map_grid.h"
 #include "robot_client/robot_client.h"
@@ -22,6 +23,14 @@
 */
 
 namespace imr {
+    enum class MissionState {
+        EXPLORE,
+        APPROACH_CYLINDER,
+        ALIGN_BEHIND,
+        PUSH,
+        DONE
+    };
+
     class CControl {
     public:
         /**
@@ -61,6 +70,27 @@ namespace imr {
         void main(void);
 
         /**
+            Thread-safe getter and setter for the current mission state.
+        */
+        MissionState getMissionState();
+        void setMissionState(MissionState newState);
+
+        /**
+            Thread-safe getter and setter for the detected cylinder world coordinates.
+        */
+        void setCylinderPosition(double worldX, double worldY);
+        bool getCylinderPosition(double &worldX, double &worldY);
+
+        /**
+            Computes the staging point P_behind behind the cylinder opposite the push direction.
+            Returns false if the cylinder is already within kCylinderGoalTolerance of the target.
+        */
+        static bool computeApproachTarget(double cylinderWorldX,
+                                          double cylinderWorldY,
+                                          double &stagingWorldX,
+                                          double &stagingWorldY);
+
+        /**
             Thread-safe getter for the latest odometry pose.
             @return true once at least one odometry reading has been received.
         */
@@ -68,10 +98,12 @@ namespace imr {
 
         /**
             Thread-safe setter called by CExploration to publish a new smoothed path and frontier cells.
+            Ignored if the current mission state does not match expectedState.
         */
         void setPlan(const std::vector<std::pair<int, int> > &plan,
                      const std::vector<std::pair<int, int> > &frontiers,
-                     bool explorationDone);
+                     bool explorationDone,
+                     MissionState expectedState);
 
         /**
             Checks whether a newer plan has been published since lastVersion and copies it.
@@ -113,8 +145,97 @@ namespace imr {
                                const CPose &pose,
                                const std::vector<std::pair<int, int> > &path,
                                std::size_t &waypointIndex,
+                               double goalProximity,
                                bool explorationDone,
                                bool &stoppedAtEnd);
+
+        /**
+            Detects a cylinder of known radius kCylinderRadius from fresh laser data.
+            Returns true and writes world coordinates when a valid cluster is found.
+        */
+        bool detectCylinder(const CPose &pose,
+                            const CLaserScan &scan,
+                            double &worldX,
+                            double &worldY) const;
+
+        /**
+            Updates cylinder confirmation counter during EXPLORE and transitions to
+            APPROACH_CYLINDER once confirmed.
+        */
+        bool tryConfirmAndStartApproach(const CPose &pose,
+                                        const CLaserScan &scan,
+                                        CCanvas &canvas,
+                                        int &confirmCount,
+                                        double &lastCandidateX,
+                                        double &lastCandidateY);
+
+        /**
+            Handles map updates, cylinder tracking, path following, and transition to
+            ALIGN_BEHIND during APPROACH_CYLINDER.
+        */
+        void handleApproachState(SNDNavigation &snd,
+                                 const CPose &pose,
+                                 const CLaserScan &scan,
+                                 bool gotScan,
+                                 CCanvas &canvas,
+                                 std::vector<std::pair<int, int> > &currentPath,
+                                 std::vector<std::pair<int, int> > &currentFrontiers,
+                                 unsigned long &seenPlanVersion,
+                                 std::size_t &waypointIndex,
+                                 bool &explorationDone,
+                                 bool &stoppedAtEnd);
+
+        /**
+            Rotates the robot in place behind the cylinder to align with the push line,
+            then transitions to PUSH.
+        */
+        void handleAlignBehindState(const CPose &pose,
+                                    const CLaserScan &scan,
+                                    bool gotScan,
+                                    CCanvas &canvas,
+                                    const std::vector<std::pair<int, int> > &currentPath,
+                                    const std::vector<std::pair<int, int> > &currentFrontiers);
+
+        /**
+            Drives straight into the cylinder and tracks its progress toward the target
+            until it reaches kCylinderGoalTolerance (DONE) or slips off-line (APPROACH_CYLINDER).
+        */
+        void handlePushState(const CPose &pose,
+                             const CLaserScan &scan,
+                             bool gotScan,
+                             CCanvas &canvas,
+                             const std::vector<std::pair<int, int> > &currentPath,
+                             const std::vector<std::pair<int, int> > &currentFrontiers);
+
+        /**
+            Detects and updates the tracked cylinder position and magenta overlay from a scan.
+            When restrictToTracked is true, rejects detections farther than kPushCylinderTrackMargin
+            from the current tracked position.
+        */
+        bool trackCylinderFromScan(const CPose &pose,
+                                   const CLaserScan &scan,
+                                   CCanvas &canvas,
+                                   bool restrictToTracked);
+
+        /**
+            Computes the desired robot heading and signed offsets relative to the push line C -> T.
+            Returns false if the cylinder is already within kCylinderGoalTolerance of the target.
+        */
+        static bool computePushControlHeading(double robotX,
+                                              double robotY,
+                                              double cylinderX,
+                                              double cylinderY,
+                                              double &outDesiredHeading,
+                                              double &outAlongOffset,
+                                              double &outLateralOffset);
+
+        /**
+            Clears active path/frontiers on canvas and stops robot velocities.
+        */
+        void clearActivePlanAndStop(CCanvas &canvas,
+                                    std::vector<std::pair<int, int> > &currentPath,
+                                    std::vector<std::pair<int, int> > &currentFrontiers,
+                                    std::size_t &waypointIndex);
 
         /**
             Stops robot motion once when exploration finishes.
@@ -131,6 +252,10 @@ namespace imr {
         std::vector<std::pair<int, int> > sharedFrontiers;
         unsigned long planVersion;
         bool explorationFinished;
+        MissionState missionState;
+        bool hasCylinderPosition;
+        double cylinderWorldX;
+        double cylinderWorldY;
         CRobotClient robot;
         CLaserSensorConfiguration laserSensorConfiguration;
     };

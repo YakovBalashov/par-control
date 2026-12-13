@@ -3,11 +3,12 @@
 #include <cstddef>
 
 constexpr bool kIsSimulation = true;
+constexpr bool kExplorationOnly = false;
 
 // Occupancy grid dimensions
 constexpr double kCellSize = 0.05;
-constexpr int kSimulationGridWidth = 200;
-constexpr int kSimulationGridHeight = 200;
+constexpr int kSimulationGridWidth = 300;
+constexpr int kSimulationGridHeight = 300;
 constexpr int kRealWorldGridWidth = 400;
 constexpr int kRealWorldGridHeight = 400;
 
@@ -36,6 +37,41 @@ constexpr std::size_t kMinFrontierSize = 3;
 constexpr double kWaypointProximity = 0.25;
 constexpr double kGoalProximity = 0.20;
 constexpr int kExplorationSleepUs = 1500000;
+
+// Cylinder detection & push parameters
+constexpr double kPushTargetWorldX = 8.0;
+constexpr double kPushTargetWorldY = 8.0;
+constexpr double kCylinderRadius = 0.30;
+constexpr double kCylinderJumpDistance = 0.12;
+constexpr std::size_t kCylinderMinPoints = 6;
+constexpr double kCylinderMinChordLength = 0.25;
+constexpr double kCylinderMaxChordMargin = 0.08;
+constexpr double kCylinderMaxRmsError = 0.03;
+constexpr double kCylinderMinConvexityBulge = 0.02;
+constexpr double kCylinderMatchDistance = 0.25;
+constexpr int kCylinderConfirmScans = 4;
+constexpr double kPushApproachDistance = 0.75;
+constexpr double kApproachReachTolerance = 0.13;
+constexpr double kApproachGoalProximity = 0.06;
+constexpr double kApproachBackOffDistance = 0.28;
+constexpr double kApproachBackOffSpeed = 0.18;
+constexpr double kCylinderGoalTolerance = 0.12;
+constexpr double kPushContactDistance = 0.48;
+constexpr double kAlignHeadingGain = 1.4;
+constexpr double kAlignMaxAngularVel = 0.55;
+constexpr double kAlignAngleTolerance = 0.06;
+constexpr double kAlignAbortDistanceMultiplier = 2.5;
+constexpr double kPushLinearVel = 0.25;
+constexpr double kPushHeadingGain = 1.6;
+constexpr double kPushMaxAngularVel = 0.40;
+constexpr double kPushCrossTrackGain = 1.2;
+constexpr double kPushMaxCrossTrackAngle = 0.14;
+constexpr double kPushOrbitFadeDistance = 0.35;
+constexpr double kPushRotateInPlaceThreshold = 0.40;
+constexpr double kPushCylinderTrackMargin = 0.40;
+constexpr double kPushMaxLateralOffset = 0.45;
+constexpr double kPushMinForwardCylinderOffset = 0.12;
+constexpr double kTargetCrossHalfSizeCells = 5.0;
 
 // Dynamically Calculate Parameters
 constexpr int kGridWidth = kIsSimulation ? kSimulationGridWidth : kRealWorldGridWidth;

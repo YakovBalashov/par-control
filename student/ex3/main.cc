@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
     imr::CCanvas &canvas = imr::CCanvas::getInstance();
 
     win.set_title("PAR - path planner");
-    win.set_default_size(1920, 1080);
+    win.set_default_size(600, 600);
     win.add(canvas);
     canvas.show();
     imr::CMapGrid grid(kGridWidth, kGridHeight, kCellSize);

@@ -122,8 +122,12 @@ bool CCanvas::on_draw(const Cairo::RefPtr<Cairo::Context>& cr) {
   // const int ww = allocation.get_width();
   // const int hh = allocation.get_height();
   // const int lesser = MIN(ww, hh);
+  const int CELL_SIZE = 10;
   cr->translate(shift.x, shift.y);
   cr->scale(scale, scale);
+  // Flip Y vertically so +Y points upward to match Gazebo / world coordinates
+  cr->translate(0.0, height * CELL_SIZE);
+  cr->scale(1.0, -1.0);
   // coordinates for the center of the window
   // int xc, yc;
   // xc = width / 2;
@@ -136,7 +140,6 @@ bool CCanvas::on_draw(const Cairo::RefPtr<Cairo::Context>& cr) {
   // cr->restore();
 
   cr->save();
-  const int CELL_SIZE = 10;
   double val;
   for (int x = 0; x < width; x++) {
     for (int y = 0; y < height; y++) {
@@ -207,12 +210,15 @@ bool CCanvas::on_draw(const Cairo::RefPtr<Cairo::Context>& cr) {
     cr->restore();
   }
 
-  if (robotCircle.visible) {
+  auto drawCircleOverlay = [&](const CCircleOverlay& overlay) {
+    if (!overlay.visible) {
+      return;
+    }
     const double twoPi = 2.0 * 3.14159265358979323846;
-    const CColor& circleRgb = color[robotCircle.color];
-    const double centerX = (robotCircle.cellX + 0.5) * CELL_SIZE;
-    const double centerY = (robotCircle.cellY + 0.5) * CELL_SIZE;
-    const double radius = robotCircle.radiusCells * CELL_SIZE;
+    const CColor& circleRgb = color[overlay.color];
+    const double centerX = (overlay.cellX + 0.5) * CELL_SIZE;
+    const double centerY = (overlay.cellY + 0.5) * CELL_SIZE;
+    const double radius = overlay.radiusCells * CELL_SIZE;
 
     cr->save();
     cr->arc(centerX, centerY, radius, 0.0, twoPi);
@@ -222,7 +228,27 @@ bool CCanvas::on_draw(const Cairo::RefPtr<Cairo::Context>& cr) {
     cr->set_line_width(2.0);
     cr->stroke();
     cr->restore();
+  };
+
+  if (targetCross.visible && targetCross.halfSizeCells > 0.0) {
+    const CColor& crossRgb = color[targetCross.color];
+    const double centerX = (targetCross.cellX + 0.5) * CELL_SIZE;
+    const double centerY = (targetCross.cellY + 0.5) * CELL_SIZE;
+    const double halfSize = targetCross.halfSizeCells * CELL_SIZE;
+
+    cr->save();
+    cr->set_source_rgb(crossRgb.r, crossRgb.g, crossRgb.b);
+    cr->set_line_width(3.0);
+    cr->move_to(centerX - halfSize, centerY - halfSize);
+    cr->line_to(centerX + halfSize, centerY + halfSize);
+    cr->move_to(centerX - halfSize, centerY + halfSize);
+    cr->line_to(centerX + halfSize, centerY - halfSize);
+    cr->stroke();
+    cr->restore();
   }
+
+  drawCircleOverlay(cylinderCircle);
+  drawCircleOverlay(robotCircle);
 
   return true;
 }
@@ -257,6 +283,34 @@ void CCanvas::setRobotCircle(int cellX, int cellY, double radiusCells, Color cir
   robotCircle.cellY = cellY;
   robotCircle.radiusCells = radiusCells;
   robotCircle.color = circleColor;
+}
+
+void CCanvas::setCylinderCircle(int cellX, int cellY, double radiusCells, Color circleColor) {
+  std::lock_guard<std::mutex> lk(mtx);
+  cylinderCircle.visible = true;
+  cylinderCircle.cellX = cellX;
+  cylinderCircle.cellY = cellY;
+  cylinderCircle.radiusCells = radiusCells;
+  cylinderCircle.color = circleColor;
+}
+
+void CCanvas::clearCylinderCircle() {
+  std::lock_guard<std::mutex> lk(mtx);
+  cylinderCircle.visible = false;
+}
+
+void CCanvas::setTargetCross(int cellX, int cellY, double halfSizeCells, Color crossColor) {
+  std::lock_guard<std::mutex> lk(mtx);
+  targetCross.visible = true;
+  targetCross.cellX = cellX;
+  targetCross.cellY = cellY;
+  targetCross.halfSizeCells = halfSizeCells;
+  targetCross.color = crossColor;
+}
+
+void CCanvas::clearTargetCross() {
+  std::lock_guard<std::mutex> lk(mtx);
+  targetCross.visible = false;
 }
 
 void CCanvas::setLaserFov(int cellX,

@@ -238,13 +238,131 @@ namespace {
             rawMap.getWidth(), rawMap.getHeight(), isFrontierMask, frontierCells);
 
         if (candidates.empty()) {
-            control.setPlan(RobotPath(), frontierCells, true);
+            control.setPlan(RobotPath(), frontierCells, true, MissionState::EXPLORE);
             return;
         }
 
         const RobotPath smoothedPath = planner.planToClosest(startCell, candidates);
         if (!smoothedPath.empty()) {
-            control.setPlan(smoothedPath, frontierCells, false);
+            control.setPlan(smoothedPath, frontierCells, false, MissionState::EXPLORE);
+        }
+    }
+
+    void markCylinderDiskOccupied(CMapGrid &mapCopy, double cylinderWorldX, double cylinderWorldY) {
+        const int centerGridX = mapCopy.worldToGridX(cylinderWorldX);
+        const int centerGridY = mapCopy.worldToGridY(cylinderWorldY);
+        const int radiusCells = static_cast<int>(std::ceil(kCylinderRadius / kCellSize));
+        const int radiusSq = radiusCells * radiusCells;
+
+        for (int deltaY = -radiusCells; deltaY <= radiusCells; ++deltaY) {
+            for (int deltaX = -radiusCells; deltaX <= radiusCells; ++deltaX) {
+                if (deltaX * deltaX + deltaY * deltaY > radiusSq) continue;
+                const int cellX = centerGridX + deltaX;
+                const int cellY = centerGridY + deltaY;
+                if (mapCopy.inBounds(cellX, cellY)) {
+                    mapCopy.setCell(cellX, cellY, CMapGrid::WALL);
+                }
+            }
+        }
+    }
+
+    std::pair<int, int> findReachableGoalNearestTarget(const CMapGrid &inflatedMap,
+                                                       const std::pair<int, int> &startCell,
+                                                       int targetGridX,
+                                                       int targetGridY) {
+        if (inflatedMap.inBounds(targetGridX, targetGridY) &&
+            isCellFree(inflatedMap.getCell(targetGridX, targetGridY))) {
+            return std::make_pair(targetGridX, targetGridY);
+        }
+
+        const int width = inflatedMap.getWidth();
+        const int height = inflatedMap.getHeight();
+        std::vector<bool> visited(static_cast<std::size_t>(width * height), false);
+        std::queue<std::pair<int, int> > searchQueue;
+        searchQueue.push(startCell);
+        visited[cellIndex(startCell.first, startCell.second, width)] = true;
+
+        std::pair<int, int> bestCell = std::make_pair(-1, -1);
+        long long bestDistSq = -1;
+
+        while (!searchQueue.empty()) {
+            const std::pair<int, int> currentCell = searchQueue.front();
+            searchQueue.pop();
+
+            const long long dx = static_cast<long long>(currentCell.first - targetGridX);
+            const long long dy = static_cast<long long>(currentCell.second - targetGridY);
+            const long long distSq = dx * dx + dy * dy;
+            if (bestDistSq == -1 || distSq < bestDistSq) {
+                bestDistSq = distSq;
+                bestCell = currentCell;
+            }
+
+            for (int direction = 0; direction < 4; ++direction) {
+                const int neighborX = currentCell.first + kCardinalDeltaX[direction];
+                const int neighborY = currentCell.second + kCardinalDeltaY[direction];
+                if (!inflatedMap.inBounds(neighborX, neighborY)) continue;
+
+                const std::size_t neighborIdx = cellIndex(neighborX, neighborY, width);
+                if (!visited[neighborIdx] && isCellFree(inflatedMap.getCell(neighborX, neighborY))) {
+                    visited[neighborIdx] = true;
+                    searchQueue.push(std::make_pair(neighborX, neighborY));
+                }
+            }
+        }
+
+        return bestCell;
+    }
+
+    void runApproachIteration(CPlanner &planner, CControl &control, CMapGrid &gridMap) {
+        CPose pose;
+        double cylinderWorldX = 0.0;
+        double cylinderWorldY = 0.0;
+        if (!control.getLatestPose(pose) ||
+            !control.getCylinderPosition(cylinderWorldX, cylinderWorldY)) {
+            return;
+        }
+
+        double stagingWorldX = 0.0;
+        double stagingWorldY = 0.0;
+        if (!CControl::computeApproachTarget(cylinderWorldX, cylinderWorldY, stagingWorldX, stagingWorldY)) {
+            return;
+        }
+
+        CMapGrid rawMap(1, 1, kCellSize);
+        {
+            std::lock_guard<std::mutex> mapLock(gridMap.getMutex());
+            rawMap = gridMap;
+        }
+
+        // Ensure the full cylinder footprint is treated as an obstacle when routing around it
+        markCylinderDiskOccupied(rawMap, cylinderWorldX, cylinderWorldY);
+        planner.setMap(rawMap);
+        planner.inflateMap(kRobotInflationRadiusCells);
+        const CMapGrid *inflatedMap = planner.getMap();
+        if (!inflatedMap) {
+            return;
+        }
+
+        const int robotGridX = rawMap.worldToGridX(pose.x);
+        const int robotGridY = rawMap.worldToGridY(pose.y);
+        const std::pair<int, int> startCell =
+            findNearestSafeStartCell(rawMap, *inflatedMap, robotGridX, robotGridY);
+        if (startCell.first == -1) {
+            return;
+        }
+
+        const int stagingGridX = rawMap.worldToGridX(stagingWorldX);
+        const int stagingGridY = rawMap.worldToGridY(stagingWorldY);
+        const std::pair<int, int> reachableGoal =
+            findReachableGoalNearestTarget(*inflatedMap, startCell, stagingGridX, stagingGridY);
+        if (reachableGoal.first == -1) {
+            return;
+        }
+
+        RobotPath singleCandidate(1, reachableGoal);
+        const RobotPath smoothedPath = planner.planToClosest(startCell, singleCandidate);
+        if (!smoothedPath.empty()) {
+            control.setPlan(smoothedPath, RobotPath(), false, MissionState::APPROACH_CYLINDER);
         }
     }
 }
@@ -278,7 +396,21 @@ void CExploration::main(void)
     bool active = !quit;
 
     while (active) {
-        runExplorationIteration(planner, control, gridMap);
+        const MissionState currentState = control.getMissionState();
+        switch (currentState) {
+            case MissionState::EXPLORE:
+                runExplorationIteration(planner, control, gridMap);
+                break;
+
+            case MissionState::APPROACH_CYLINDER:
+                runApproachIteration(planner, control, gridMap);
+                break;
+
+            case MissionState::ALIGN_BEHIND:
+            case MissionState::PUSH:
+            case MissionState::DONE:
+                break;
+        }
         usleep(kExplorationSleepUs);
 
         std::lock_guard<std::mutex> quitLock(mtx);

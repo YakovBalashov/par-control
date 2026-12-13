@@ -60,6 +60,10 @@ class CCanvas : public Gtk::DrawingArea {
   void clearLines();
   void clearLines(Color color);
   void setRobotCircle(int cellX, int cellY, double radiusCells, Color circleColor);
+  void setCylinderCircle(int cellX, int cellY, double radiusCells, Color circleColor);
+  void clearCylinderCircle();
+  void setTargetCross(int cellX, int cellY, double halfSizeCells, Color crossColor);
+  void clearTargetCross();
   void setLaserFov(int cellX,
                    int cellY,
                    double radiusCells,
@@ -107,14 +111,14 @@ class CCanvas : public Gtk::DrawingArea {
     }
   };
 
-  struct CRobotCircle {
+  struct CCircleOverlay {
     bool visible;
     int cellX;
     int cellY;
     double radiusCells;
     Color color;
 
-    CRobotCircle()
+    CCircleOverlay()
         : visible(false), cellX(0), cellY(0), radiusCells(0.0), color(Green) {}
   };
 
@@ -137,7 +141,20 @@ class CCanvas : public Gtk::DrawingArea {
           color(Cyan) {}
   };
 
-  CRobotCircle robotCircle;
+  struct CCrossOverlay {
+    bool visible;
+    int cellX;
+    int cellY;
+    double halfSizeCells;
+    Color color;
+
+    CCrossOverlay()
+        : visible(false), cellX(0), cellY(0), halfSizeCells(0.0), color(Red) {}
+  };
+
+  CCircleOverlay robotCircle;
+  CCircleOverlay cylinderCircle;
+  CCrossOverlay targetCross;
   CLaserFov laserFov;
   CColor color[100];
 };
