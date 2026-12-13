@@ -4,8 +4,8 @@ include_directories(${CMAKE_CURRENT_BINARY_DIR})
 include_directories(include)
 
 
-#find_package(ignition-transport8 QUIET REQUIRED)
-find_package(ignition-transport4 QUIET REQUIRED)
+find_package(ignition-transport8 QUIET REQUIRED)
+#find_package(ignition-transport4 QUIET REQUIRED)
 set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${IGNITION-TRANSPORT_CXX_FLAGS}")
 include_directories(${IGNITION-TRANSPORT_INCLUDE_DIRS})
 link_directories(${IGNITION-TRANSPORT_LIBRARY_DIRS})

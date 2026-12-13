@@ -1,0 +1,28 @@
+#pragma once
+
+constexpr bool kIsSimulation = true;
+
+// Occupancy grid dimensions
+constexpr double kCellSize = 0.05;
+constexpr int kSimulationGridWidth = 200;
+constexpr int kSimulationGridHeight = 200;
+constexpr int kRealWorldGridWidth = 400;
+constexpr int kRealWorldGridHeight = 400;
+
+// Occupancy grid log-odds update parameters
+constexpr double kDeltaOccupiedProbability = 0.75;
+constexpr double kDeltaFreeProbability = 0.35;
+constexpr double kLogOddsMin = -5.0;
+constexpr double kLogOddsMax = 5.0;
+
+// Occupancy classification thresholds in [0, 1]
+constexpr double kFreeThreshold = 0.35;
+constexpr double kOccupiedThreshold = 0.65;
+
+// Laser scan filtering thresholds [m]
+constexpr double kMinLaserRange = 0.05;
+constexpr double kMaxRangeMargin = 0.05;
+
+// Dynamically Calculate Parameters
+constexpr int kGridWidth = kIsSimulation ? kSimulationGridWidth : kRealWorldGridWidth;
+constexpr int kGridHeight = kIsSimulation ? kSimulationGridHeight : kRealWorldGridHeight;

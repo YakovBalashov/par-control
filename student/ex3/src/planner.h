@@ -11,7 +11,7 @@
 #include <vector>
 
 #ifdef _MORSE
-    #include "libCCMorse/WindowProxy.h"
+#include "libCCMorse/WindowProxy.h"
 #endif // _MORSE
 
 // #include "imr-h/imr_config.h"
@@ -30,10 +30,9 @@
 */
 
 namespace imr {
-
-class CPlanner {
+    class CPlanner {
     private:
-        CMapGrid *map;              // map over which planner makes the plans
+        CMapGrid *map; // map over which planner makes the plans
         void inflateMap(void);
 
         /**
@@ -50,7 +49,6 @@ class CPlanner {
             start is the last one
         */
         void smooth_path(void);
-
 
     public:
         /**
@@ -101,7 +99,7 @@ class CPlanner {
             @return true if there is no wall between given point
         */
         bool bresenham(int x0, int y0, int x1, int y1);
-
-};}
+    };
+}
 
 #endif

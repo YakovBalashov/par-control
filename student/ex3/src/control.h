@@ -20,12 +20,8 @@
 */
 
 namespace imr {
-
-class CControl {
-
-
+    class CControl {
     public:
-
         /**
             Constructor. Initialze all sensors and drivers. After initialization
             the variables are checked, if everything was successful.
@@ -62,18 +58,19 @@ class CControl {
         */
         void main(void);
 
-
     private:
-        bool quit;        // Flag of quit request
-        CMapGrid &map;    // map used during exploration
-        std::mutex mtx;         // mutex to lock the quit variable
+        /**
+            Updates the occupancy grid from a laser scan and robot pose using a
+            two-pass per-scan Bresenham log-odds update.
+        */
+        void updateMap(const CPose &pose, const CLaserScan &scan);
+
+        bool quit; // Flag of quit request
+        CMapGrid &map; // map used during exploration
+        std::mutex mtx; // mutex to lock the quit variable
         CRobotClient robot;
-        CLaserSensorConfiguration lacfg;
-
-
-
-};
-
+        CLaserSensorConfiguration laserSensorConfiguration;
+    };
 } //end namespace imr
 
 #endif
