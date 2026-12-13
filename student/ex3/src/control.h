@@ -7,8 +7,10 @@
 #ifndef __ROBOT_H__
 #define __ROBOT_H__
 
-#include <vector>
 #include <mutex>
+#include <utility>
+#include <vector>
+#include "snd.h"
 
 #include "map_grid.h"
 #include "robot_client/robot_client.h"
@@ -58,16 +60,77 @@ namespace imr {
         */
         void main(void);
 
+        /**
+            Thread-safe getter for the latest odometry pose.
+            @return true once at least one odometry reading has been received.
+        */
+        bool getLatestPose(CPose &outPose);
+
+        /**
+            Thread-safe setter called by CExploration to publish a new smoothed path and frontier cells.
+        */
+        void setPlan(const std::vector<std::pair<int, int> > &plan,
+                     const std::vector<std::pair<int, int> > &frontiers,
+                     bool explorationDone);
+
+        /**
+            Checks whether a newer plan has been published since lastVersion and copies it.
+        */
+        bool consumePlanUpdate(std::vector<std::pair<int, int> > &outPlan,
+                               std::vector<std::pair<int, int> > &outFrontiers,
+                               unsigned long &lastVersion,
+                               bool &done);
+
     private:
+        struct RayEndpoint {
+            int cellX;
+            int cellY;
+            bool isObstacleHit;
+
+            RayEndpoint(int x, int y, bool obstacleHit)
+                : cellX(x), cellY(y), isObstacleHit(obstacleHit) {}
+        };
+
         /**
             Updates the occupancy grid from a laser scan and robot pose using a
             two-pass per-scan Bresenham log-odds update.
         */
         void updateMap(const CPose &pose, const CLaserScan &scan);
 
+        /**
+            Converts valid laser scan ranges into grid endpoint coordinates and hit flags.
+        */
+        void extractRayEndpoints(const CPose &pose,
+                                 const CLaserScan &scan,
+                                 int &sensorGridX,
+                                 int &sensorGridY,
+                                 std::vector<RayEndpoint> &rays) const;
+
+        /**
+            Advances along the active path and sends the current waypoint to SNDNavigation.
+        */
+        void followCurrentPath(SNDNavigation &snd,
+                               const CPose &pose,
+                               const std::vector<std::pair<int, int> > &path,
+                               std::size_t &waypointIndex,
+                               bool explorationDone,
+                               bool &stoppedAtEnd);
+
+        /**
+            Stops robot motion once when exploration finishes.
+        */
+        void stopRobotOnce(bool &stoppedAtEnd, const char *message);
+
         bool quit; // Flag of quit request
         CMapGrid &map; // map used during exploration
         std::mutex mtx; // mutex to lock the quit variable
+        std::mutex stateMtx; // mutex for shared pose, plan, and frontiers
+        CPose latestPose;
+        bool hasLatestPose;
+        std::vector<std::pair<int, int> > sharedPlan;
+        std::vector<std::pair<int, int> > sharedFrontiers;
+        unsigned long planVersion;
+        bool explorationFinished;
         CRobotClient robot;
         CLaserSensorConfiguration laserSensorConfiguration;
     };

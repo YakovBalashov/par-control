@@ -120,9 +120,9 @@ void CMapGrid::initLogOddsState() {
 }
 
 double CMapGrid::probToLogOdds(double prob) {
-    const double eps = 1e-6;
-    const double clamped = std::max(eps, std::min(1.0 - eps, prob));
-    return std::log(clamped / (1.0 - clamped));
+    const double epsilon = 1e-6;
+    const double clampedProbability = std::max(epsilon, std::min(1.0 - epsilon, prob));
+    return std::log(clampedProbability / (1.0 - clampedProbability));
 }
 
 double CMapGrid::logOddsToProb(double logOdd) {
@@ -133,7 +133,7 @@ double CMapGrid::clampLogOdds(double logOdd) {
     return std::max(kLogOddsMin, std::min(kLogOddsMax, logOdd));
 }
 
-double CMapGrid::getCell(int x, int y) {
+double CMapGrid::getCell(int x, int y) const {
     assert_argument(x >= 0 && x < width, "getCell: X out of range");
     assert_argument(y >= 0 && y < height, "getCell: Y out of range");
     double cell = data[y * width + x];
@@ -143,30 +143,32 @@ double CMapGrid::getCell(int x, int y) {
 void CMapGrid::setCell(int x, int y, double value) {
     assert_argument(x >= 0 && x < width, "setCell: X out of range");
     assert_argument(y >= 0 && y < height, "setCell: Y out of range");
-    const int idx = y * width + x;
-    data[idx] = value;
-    logOdds[idx] = clampLogOdds(probToLogOdds(value));
+    const int cellIndex = y * width + x;
+    data[cellIndex] = value;
+    logOdds[cellIndex] = clampLogOdds(probToLogOdds(value));
 };
+
+void CMapGrid::applyLogOddsDelta(int cellIndex, double deltaLogOdds) {
+    logOdds[cellIndex] = clampLogOdds(logOdds[cellIndex] + deltaLogOdds);
+    data[cellIndex] = logOddsToProb(logOdds[cellIndex]);
+}
 
 void CMapGrid::updateCell(int x, int y, double value) {
     assert_argument(x >= 0 && x < width, "updateCell: X out of range");
     assert_argument(y >= 0 && y < height, "updateCell: Y out of range");
-    const int idx = y * width + x;
-    logOdds[idx] = clampLogOdds(logOdds[idx] + probToLogOdds(value));
-    data[idx] = logOddsToProb(logOdds[idx]);
+    const int cellIndex = y * width + x;
+    applyLogOddsDelta(cellIndex, probToLogOdds(value));
 };
 
 void CMapGrid::updateCellLogOdds(int x, int y, double deltaLogOdds) {
     if (!inBounds(x, y)) return;
 
-    const int idx = y * width + x;
+    const int cellIndex = y * width + x;
 
-    if (lastScan[idx] == currentScanId) return;
+    if (lastScan[cellIndex] == currentScanId) return;
 
-    lastScan[idx] = currentScanId;
-
-    logOdds[idx] = clampLogOdds(logOdds[idx] + deltaLogOdds);
-    data[idx] = logOddsToProb(logOdds[idx]);
+    lastScan[cellIndex] = currentScanId;
+    applyLogOddsDelta(cellIndex, deltaLogOdds);
 }
 
 std::mutex &CMapGrid::getMutex() { return mapUpdateMutex; }
@@ -265,9 +267,9 @@ void CMapGrid::updateCells(int r_x, int r_y, int c_x, int c_y, double dist) {
     }
 }
 
-int CMapGrid::getHeight() { return height; };
+int CMapGrid::getHeight() const { return height; };
 
-int CMapGrid::getWidth() { return width; };
+int CMapGrid::getWidth() const { return width; };
 
 int CMapGrid::getX(double x) {
     int xx = coordToGrid(x, originOffsetX);
@@ -282,13 +284,13 @@ int CMapGrid::getY(double y) {
     return yy;
 }
 
-double CMapGrid::getPosX(int x) { return gridToCoord(x, originOffsetX); }
+double CMapGrid::getPosX(int x) const { return gridToCoord(x, originOffsetX); }
 
-double CMapGrid::getPosY(int y) {
+double CMapGrid::getPosY(int y) const {
     return gridToCoord(y, originOffsetY);
     //return (double)(height - 1 - y) * cellSize;
 }
 
-void CMapGrid::copyTo(double *grid) {
+void CMapGrid::copyTo(double *grid) const {
     std::copy(data, data + (width * height), grid);
 }

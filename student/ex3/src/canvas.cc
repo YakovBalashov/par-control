@@ -6,6 +6,7 @@
 
 #include <cairomm/context.h>
 #include <gtkmm.h>
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
@@ -178,6 +179,51 @@ bool CCanvas::on_draw(const Cairo::RefPtr<Cairo::Context>& cr) {
     cr->stroke();
   }
   cr->restore();
+
+  if (laserFov.visible && laserFov.radiusCells > 0.0 && laserFov.halfAngleRadians > 0.0) {
+    const double pi = 3.14159265358979323846;
+    const CColor& fovRgb = color[laserFov.color];
+    const double centerX = (laserFov.cellX + 0.5) * CELL_SIZE;
+    const double centerY = (laserFov.cellY + 0.5) * CELL_SIZE;
+    const double radius = laserFov.radiusCells * CELL_SIZE;
+
+    cr->save();
+    if (laserFov.halfAngleRadians >= pi - 1e-4) {
+      cr->arc(centerX, centerY, radius, 0.0, 2.0 * pi);
+    } else {
+      cr->move_to(centerX, centerY);
+      cr->arc(centerX,
+              centerY,
+              radius,
+              laserFov.headingRadians - laserFov.halfAngleRadians,
+              laserFov.headingRadians + laserFov.halfAngleRadians);
+      cr->close_path();
+    }
+    cr->set_source_rgba(fovRgb.r, fovRgb.g, fovRgb.b, 0.08);
+    cr->fill_preserve();
+    cr->set_source_rgb(fovRgb.r, fovRgb.g, fovRgb.b);
+    cr->set_line_width(2.0);
+    cr->stroke();
+    cr->restore();
+  }
+
+  if (robotCircle.visible) {
+    const double twoPi = 2.0 * 3.14159265358979323846;
+    const CColor& circleRgb = color[robotCircle.color];
+    const double centerX = (robotCircle.cellX + 0.5) * CELL_SIZE;
+    const double centerY = (robotCircle.cellY + 0.5) * CELL_SIZE;
+    const double radius = robotCircle.radiusCells * CELL_SIZE;
+
+    cr->save();
+    cr->arc(centerX, centerY, radius, 0.0, twoPi);
+    cr->set_source_rgba(circleRgb.r, circleRgb.g, circleRgb.b, 0.25);
+    cr->fill_preserve();
+    cr->set_source_rgb(circleRgb.r, circleRgb.g, circleRgb.b);
+    cr->set_line_width(2.0);
+    cr->stroke();
+    cr->restore();
+  }
+
   return true;
 }
 
@@ -187,8 +233,47 @@ void CCanvas::drawPixel(int x, int y, Color color) {
 }
 
 void CCanvas::drawLine(int x1, int y1, int x2, int y2, Color color) {
+  std::lock_guard<std::mutex> lk(mtx);
   lines.push_back(CLine(x1,y1,x2,y2,color));
-} 
+}
+
+void CCanvas::clearLines() {
+  std::lock_guard<std::mutex> lk(mtx);
+  lines.clear();
+}
+
+void CCanvas::clearLines(Color color) {
+  std::lock_guard<std::mutex> lk(mtx);
+  lines.erase(
+      std::remove_if(lines.begin(), lines.end(),
+                     [color](const CLine& line) { return line.color == color; }),
+      lines.end());
+}
+
+void CCanvas::setRobotCircle(int cellX, int cellY, double radiusCells, Color circleColor) {
+  std::lock_guard<std::mutex> lk(mtx);
+  robotCircle.visible = true;
+  robotCircle.cellX = cellX;
+  robotCircle.cellY = cellY;
+  robotCircle.radiusCells = radiusCells;
+  robotCircle.color = circleColor;
+}
+
+void CCanvas::setLaserFov(int cellX,
+                          int cellY,
+                          double radiusCells,
+                          double headingRadians,
+                          double halfAngleRadians,
+                          Color fovColor) {
+  std::lock_guard<std::mutex> lk(mtx);
+  laserFov.visible = true;
+  laserFov.cellX = cellX;
+  laserFov.cellY = cellY;
+  laserFov.radiusCells = radiusCells;
+  laserFov.headingRadians = headingRadians;
+  laserFov.halfAngleRadians = halfAngleRadians;
+  laserFov.color = fovColor;
+}
 
 
 void CCanvas::redraw() {

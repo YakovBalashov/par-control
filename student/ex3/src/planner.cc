@@ -7,6 +7,7 @@
 #include "planner.h"
 
 #include <unistd.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -74,7 +75,7 @@ bool CPlanner::bresenham(int x0, int y0, int x1, int y1) {
             xDraw = x;
             yDraw = y;
         }
-        if (map->getCell(xDraw, yDraw) >= kOccupiedThreshold) return false;
+        if (map->getCell(xDraw, yDraw) > kFreeThreshold) return false;
         if (e > 0) {
             e += twoDyTwoDx;
             y = y + ystep;
@@ -83,7 +84,7 @@ bool CPlanner::bresenham(int x0, int y0, int x1, int y1) {
         }
     }
 
-    return map->getCell(endX, endY) < kOccupiedThreshold;
+    return map->getCell(endX, endY) <= kFreeThreshold;
 }
 
 
@@ -91,6 +92,10 @@ void CPlanner::setMap(CMapGrid &new_map) {
     CMapGrid *copy = new CMapGrid(new_map);
     delete this->map;
     this->map = copy;
+}
+
+const CMapGrid *CPlanner::getMap() const {
+    return map;
 }
 
 
@@ -126,61 +131,11 @@ void CPlanner::inflateMap(int radius) {
 
 
 RobotPath CPlanner::dijkstra(std::pair<int, int> start, std::pair<int, int> finish) {
-    RobotPath path;
-    if (!map) return path;
-
-    const int width = map->getWidth();
-    const int height = map->getHeight();
-    const int max_int = std::numeric_limits<int>::max();
-
-    auto inside = [&](int x, int y) { return x >= 0 && x < width && y >= 0 && y < height; };
-    auto blocked = [&](int x, int y) { return map->getCell(x, y) >= kOccupiedThreshold; };
-
-    if (!inside(start.first, start.second) || !inside(finish.first, finish.second)) return path;
-    if (blocked(start.first, start.second) || blocked(finish.first, finish.second)) return path;
-
-    std::priority_queue<std::pair<int, int>, RobotPath, std::greater<std::pair<int, int> > > pq;
-
-    std::vector<std::vector<int> > dist(width, std::vector<int>(height, max_int));
-    std::vector<RobotPath > prev(width, RobotPath(height, {-1, -1}));
-
-    dist[start.first][start.second] = 0;
-    pq.emplace(0, start.second * width + start.first);
-
-    while (!pq.empty()) {
-        const int d = pq.top().first;
-        const int node = pq.top().second;
-        pq.pop();
-
-        const int x = node % width;
-        const int y = node / width;
-
-        if (d > dist[x][y]) continue;
-        if (x == finish.first && y == finish.second) break;
-
-        for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                if (dx == 0 && dy == 0) continue;
-                const int nx = x + dx;
-                const int ny = y + dy;
-                if (!inside(nx, ny) || blocked(nx, ny)) continue;
-
-                const int nd = d + ((dx != 0 && dy != 0) ? kDiagonalCost : kStraightCost);
-                if (nd < dist[nx][ny]) {
-                    dist[nx][ny] = nd;
-                    prev[nx][ny] = {x, y};
-                    pq.emplace(nd, ny * width + nx);
-                }
-            }
-        }
-    }
-
-    if (dist[finish.first][finish.second] == max_int) return path;
-
-
-    for (std::pair<int, int> c = finish; c.first != -1; c = prev[c.first][c.second]) {
-        path.push_back(c);
-    }
+    RobotPath singleTarget(1, finish);
+    RobotPath path = planToClosest(start, singleTarget);
+    if (path.empty()) return path;
+    // Preserve legacy dijkstra() order: finish first, start last
+    std::reverse(path.begin(), path.end());
     return path;
 }
 
@@ -202,8 +157,111 @@ RobotPath CPlanner::smooth_path(const RobotPath &path) {
     return smooth;
 }
 
+bool CPlanner::isTraversableCell(int x, int y) const {
+    if (!map || !map->inBounds(x, y)) return false;
+    return map->getCell(x, y) <= kFreeThreshold;
+}
+
+std::vector<bool> CPlanner::buildCandidateMask(const RobotPath &candidates, std::size_t &validCount) const {
+    const int width = map->getWidth();
+    const int height = map->getHeight();
+    std::vector<bool> isCandidate(static_cast<std::size_t>(width * height), false);
+    validCount = 0;
+
+    for (std::size_t index = 0; index < candidates.size(); ++index) {
+        const int candidateX = candidates[index].first;
+        const int candidateY = candidates[index].second;
+        if (isTraversableCell(candidateX, candidateY)) {
+            isCandidate[static_cast<std::size_t>(candidateY * width + candidateX)] = true;
+            ++validCount;
+        }
+    }
+    return isCandidate;
+}
+
+RobotPath CPlanner::reconstructForwardPath(const std::vector<std::pair<int, int> > &predecessors,
+                                           int goalIndex) const {
+    const int width = map->getWidth();
+    RobotPath reversedPath;
+    for (std::pair<int, int> cell = std::make_pair(goalIndex % width, goalIndex / width);
+         cell.first != -1;
+         cell = predecessors[static_cast<std::size_t>(cell.second * width + cell.first)]) {
+        reversedPath.push_back(cell);
+    }
+    std::reverse(reversedPath.begin(), reversedPath.end());
+    return reversedPath;
+}
+
+RobotPath CPlanner::planToClosest(std::pair<int, int> start, const RobotPath &candidates) {
+    if (!map || candidates.empty() || !isTraversableCell(start.first, start.second)) {
+        return RobotPath();
+    }
+
+    std::size_t validCandidateCount = 0;
+    const std::vector<bool> isCandidate = buildCandidateMask(candidates, validCandidateCount);
+    if (validCandidateCount == 0) {
+        return RobotPath();
+    }
+
+    const int width = map->getWidth();
+    const int height = map->getHeight();
+    const int totalCells = width * height;
+    const int infinityCost = std::numeric_limits<int>::max();
+
+    std::priority_queue<std::pair<int, int>, RobotPath, std::greater<std::pair<int, int> > > frontierQueue;
+    std::vector<int> distances(static_cast<std::size_t>(totalCells), infinityCost);
+    std::vector<std::pair<int, int> > predecessors(
+        static_cast<std::size_t>(totalCells), std::make_pair(-1, -1));
+
+    const int startIndex = start.second * width + start.first;
+    distances[static_cast<std::size_t>(startIndex)] = 0;
+    frontierQueue.emplace(0, startIndex);
+
+    int bestGoalIndex = -1;
+    while (!frontierQueue.empty()) {
+        const int currentDistance = frontierQueue.top().first;
+        const int currentIndex = frontierQueue.top().second;
+        frontierQueue.pop();
+
+        if (currentDistance > distances[static_cast<std::size_t>(currentIndex)]) continue;
+        if (isCandidate[static_cast<std::size_t>(currentIndex)]) {
+            bestGoalIndex = currentIndex;
+            break;
+        }
+
+        const int currentX = currentIndex % width;
+        const int currentY = currentIndex / width;
+
+        for (int deltaY = -1; deltaY <= 1; ++deltaY) {
+            for (int deltaX = -1; deltaX <= 1; ++deltaX) {
+                if (deltaX == 0 && deltaY == 0) continue;
+                const int neighborX = currentX + deltaX;
+                const int neighborY = currentY + deltaY;
+                if (!isTraversableCell(neighborX, neighborY)) continue;
+
+                const int neighborIndex = neighborY * width + neighborX;
+                const int stepCost = (deltaX != 0 && deltaY != 0) ? kDiagonalCost : kStraightCost;
+                const int nextDistance = currentDistance + stepCost;
+                if (nextDistance < distances[static_cast<std::size_t>(neighborIndex)]) {
+                    distances[static_cast<std::size_t>(neighborIndex)] = nextDistance;
+                    predecessors[static_cast<std::size_t>(neighborIndex)] = std::make_pair(currentX, currentY);
+                    frontierQueue.emplace(nextDistance, neighborIndex);
+                }
+            }
+        }
+    }
+
+    if (bestGoalIndex == -1) {
+        return RobotPath();
+    }
+
+    return smooth_path(reconstructForwardPath(predecessors, bestGoalIndex));
+}
+
 bool CPlanner::plan(int x0, int y0, int x1, int y1) {
-    bool result = true;
-    //TODO:
-    return result;
+    RobotPath path = dijkstra(std::make_pair(x0, y0), std::make_pair(x1, y1));
+    if (path.empty()) return false;
+    std::reverse(path.begin(), path.end());
+    RobotPath smoothed = smooth_path(path);
+    return !smoothed.empty();
 }

@@ -37,11 +37,14 @@ namespace imr {
     class CPlanner {
     private:
         CMapGrid *map; // map over which planner makes the plans
-        void inflateMap(int radius);
 
         std::vector<std::pair<int, int> > dijkstra(std::pair<int, int> start, std::pair<int, int> finish);
 
         std::vector<std::pair<int, int> > smooth_path(const std::vector<std::pair<int, int> > &path);
+
+        bool isTraversableCell(int x, int y) const;
+        std::vector<bool> buildCandidateMask(const RobotPath &candidates, std::size_t &validCount) const;
+        RobotPath reconstructForwardPath(const std::vector<std::pair<int, int> > &predecessors, int goalIndex) const;
 
     public:
         /**
@@ -59,6 +62,22 @@ namespace imr {
             create new infmap to fit the map's size
         */
         void setMap(CMapGrid &map);
+
+        /**
+            Inflates occupied cells by the given radius in grid cells.
+        */
+        void inflateMap(int radius);
+
+        /**
+            Returns read-only pointer to the planner's internal (possibly inflated) map.
+        */
+        const CMapGrid *getMap() const;
+
+        /**
+            Runs a single Dijkstra search from start and returns a smoothed path
+            [start, ..., closestCandidate] to the nearest reachable candidate.
+        */
+        RobotPath planToClosest(std::pair<int, int> start, const RobotPath &candidates);
 
 
         /**

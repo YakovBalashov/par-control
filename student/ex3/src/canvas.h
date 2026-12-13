@@ -57,6 +57,15 @@ class CCanvas : public Gtk::DrawingArea {
   void draw(CMapGrid& grid);
   void drawPixel(int x, int y, Color color);
   void drawLine(int x1, int y1, int x2, int y2, Color color); 
+  void clearLines();
+  void clearLines(Color color);
+  void setRobotCircle(int cellX, int cellY, double radiusCells, Color circleColor);
+  void setLaserFov(int cellX,
+                   int cellY,
+                   double radiusCells,
+                   double headingRadians,
+                   double halfAngleRadians,
+                   Color fovColor);
   void redraw();
   void stop();
 
@@ -98,6 +107,38 @@ class CCanvas : public Gtk::DrawingArea {
     }
   };
 
+  struct CRobotCircle {
+    bool visible;
+    int cellX;
+    int cellY;
+    double radiusCells;
+    Color color;
+
+    CRobotCircle()
+        : visible(false), cellX(0), cellY(0), radiusCells(0.0), color(Green) {}
+  };
+
+  struct CLaserFov {
+    bool visible;
+    int cellX;
+    int cellY;
+    double radiusCells;
+    double headingRadians;
+    double halfAngleRadians;
+    Color color;
+
+    CLaserFov()
+        : visible(false),
+          cellX(0),
+          cellY(0),
+          radiusCells(0.0),
+          headingRadians(0.0),
+          halfAngleRadians(0.0),
+          color(Cyan) {}
+  };
+
+  CRobotCircle robotCircle;
+  CLaserFov laserFov;
   CColor color[100];
 };
 

@@ -68,7 +68,7 @@ namespace imr {
             @param y    Y coordinate of the cell
             @return cell value
         */
-        double getCell(int x, int y);
+        double getCell(int x, int y) const;
 
         /**
             Set cell value at position [x,y]
@@ -95,14 +95,14 @@ namespace imr {
 
             @return height of the grid in cells
         */
-        int getHeight();
+        int getHeight() const;
 
         /**
             Get width of the grid (number of cells)
 
             @return width of the grid in cells
         */
-        int getWidth();
+        int getWidth() const;
 
         /**
             Get cell position X coordinate from X-direction distance
@@ -129,7 +129,7 @@ namespace imr {
             @param x    position of the cell in the grid
             @return real distance [m]
         */
-        double getPosX(int x);
+        double getPosX(int x) const;
 
         /**
             Get real world (arena) position Y coordinate from Y cell
@@ -138,7 +138,7 @@ namespace imr {
             @param y    position of the cell in the grid
             @return real distance [m]
         */
-        double getPosY(int y);
+        double getPosY(int y) const;
 
         /**
             Update probability of each cell on the line from robot's position
@@ -156,7 +156,7 @@ namespace imr {
             Copies the underlaying grid structure into a a new array. The array has to be allocated already.
          */
 
-        void copyTo(double *grid);
+        void copyTo(double *grid) const;
 
         /**
             Returns the mutex protecting concurrent reads/writes of the map.
@@ -209,6 +209,8 @@ namespace imr {
         double gridToCoord(int cell, double originOffset) const;
 
         void initLogOddsState();
+
+        void applyLogOddsDelta(int cellIndex, double deltaLogOdds);
 
         void updateCellLogOdds(int x, int y, double deltaLogOdds);
 
