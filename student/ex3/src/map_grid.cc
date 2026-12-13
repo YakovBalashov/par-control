@@ -69,6 +69,43 @@ CMapGrid::CMapGrid(std::string name)
     INFO("Map loaded. Width " << width << " height " << height);
 }
 
+CMapGrid::CMapGrid(const CMapGrid &other)
+    : height(other.height),
+      width(other.width),
+      cellSize(other.cellSize),
+      originOffsetX(other.originOffsetX),
+      originOffsetY(other.originOffsetY),
+      logOdds(other.logOdds),
+      lastScan(other.lastScan),
+      currentScanId(other.currentScanId),
+      deltaOcc(other.deltaOcc),
+      deltaFree(other.deltaFree) {
+    data = new double[height * width];
+    std::copy(other.data, other.data + (width * height), data);
+}
+
+CMapGrid &CMapGrid::operator=(const CMapGrid &other) {
+    if (this != &other) {
+        double *newData = new double[other.height * other.width];
+        std::copy(other.data, other.data + (other.width * other.height), newData);
+        std::vector<double> newLogOdds(other.logOdds);
+        std::vector<int> newLastScan(other.lastScan);
+        delete[] data;
+        data = newData;
+        logOdds.swap(newLogOdds);
+        lastScan.swap(newLastScan);
+        height = other.height;
+        width = other.width;
+        cellSize = other.cellSize;
+        originOffsetX = other.originOffsetX;
+        originOffsetY = other.originOffsetY;
+        currentScanId = other.currentScanId;
+        deltaOcc = other.deltaOcc;
+        deltaFree = other.deltaFree;
+    }
+    return *this;
+}
+
 CMapGrid::~CMapGrid() { delete[] data; }
 
 void CMapGrid::initLogOddsState() {

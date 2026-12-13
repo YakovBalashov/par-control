@@ -51,6 +51,10 @@ namespace imr {
         */
         CMapGrid(std::string name);
 
+        CMapGrid(const CMapGrid &other);
+
+        CMapGrid &operator=(const CMapGrid &other);
+
 
         /**
             Destructor - free memory occupied by data array

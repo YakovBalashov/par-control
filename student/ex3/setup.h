@@ -23,6 +23,10 @@ constexpr double kOccupiedThreshold = 0.65;
 constexpr double kMinLaserRange = 0.05;
 constexpr double kMaxRangeMargin = 0.05;
 
+// Map constants
+constexpr int kStraightCost = 10;
+constexpr int kDiagonalCost = 14;
+
 // Dynamically Calculate Parameters
 constexpr int kGridWidth = kIsSimulation ? kSimulationGridWidth : kRealWorldGridWidth;
 constexpr int kGridHeight = kIsSimulation ? kSimulationGridHeight : kRealWorldGridHeight;

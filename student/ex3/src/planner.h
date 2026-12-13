@@ -18,6 +18,8 @@
 
 #include "map_grid.h"
 #include "dijkstra_heap.h"
+#include <queue>
+#include "../setup.h"
 
 // Allow visualization of Dijkstra
 //#define DIJKSTRA_VIS
@@ -29,26 +31,17 @@
     by user.
 */
 
+using RobotPath = std::vector<std::pair<int, int> >;
+
 namespace imr {
     class CPlanner {
     private:
         CMapGrid *map; // map over which planner makes the plans
-        void inflateMap(void);
+        void inflateMap(int radius);
 
-        /**
-            Dijkstra's algorithm. Plans over inflated map, therefore it
-            is necessary to inflate it first.
+        std::vector<std::pair<int, int> > dijkstra(std::pair<int, int> start, std::pair<int, int> finish);
 
-            @return true if path exists, false otherwise
-        */
-        bool dijkstra(int x, int y);
-
-        /**
-            Takes the plan produced by Dijkstra and makes smooth path.
-            Smooth path is stored back to plan, goal is first element,
-            start is the last one
-        */
-        void smooth_path(void);
+        std::vector<std::pair<int, int> > smooth_path(const std::vector<std::pair<int, int> > &path);
 
     public:
         /**
@@ -56,6 +49,9 @@ namespace imr {
             from cfg given as parameter.
         */
         CPlanner();
+        ~CPlanner();
+        CPlanner(const CPlanner &) = delete;
+        CPlanner &operator=(const CPlanner &) = delete;
 
 
         /**
