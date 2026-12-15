@@ -200,8 +200,15 @@ safetyDistMax(0.2),
 maxSpeed(0.45),
 maxTurnRate(0.6),
 goalPositionTol(0.03),
-goalAngleTol(M_PI/6) //30 degrees
+goalAngleTol(M_PI/6), //30 degrees
+odometryOffsetX(0.0),
+odometryOffsetY(0.0)
 {
+}
+
+void SNDNavigation::setOdometryOffset(double offsetX, double offsetY) {
+  odometryOffsetX = offsetX;
+  odometryOffsetY = offsetY;
 }
 
 
@@ -243,6 +250,8 @@ bool SNDNavigation::init() {
 		
     CPose global;
 		robot.getOdometry(global); //TODO: get a global position instead of the one derived from odometry
+    global.x += odometryOffsetX;
+    global.y += odometryOffsetY;
     DEBUG(std::endl << "Robot at " << global.x << ", " << global.y << std::endl << std::endl);
     return true;
   
@@ -257,6 +266,8 @@ void SNDNavigation::GoTo(double aX, double aY, double aYaw, bool slowDown = true
     
     CPose global;
 		robot.getOdometry(global); //TODO: get a global position instead of the one derived from odometry
+    global.x += odometryOffsetX;
+    global.y += odometryOffsetY;
 
 		static timeval startTimeval, loopTimeval, endTimeval;
 		static double diffTime, totalTime;

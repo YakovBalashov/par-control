@@ -419,6 +419,9 @@ void CControl::main(void) {
 
     bool active = !quit;
     bool hasPose = false;
+    bool hasOdometryOffset = kIsSimulation;
+    double odometryOffsetX = 0.0;
+    double odometryOffsetY = 0.0;
     bool hasTraceOrigin = false;
     bool explorationDone = false;
     bool stoppedAtEnd = false;
@@ -439,6 +442,16 @@ void CControl::main(void) {
         bool hasFreshData = false;
         if (robot.isFresh(ROBOT_DATA_ODOMETRY)) {
             if (robot.getOdometry(pose)) {
+                if (!hasOdometryOffset) {
+                    odometryOffsetX = -pose.x;
+                    odometryOffsetY = -pose.y;
+                    hasOdometryOffset = true;
+                    snd.setOdometryOffset(odometryOffsetX, odometryOffsetY);
+                    INFO("Applied initial real-world odometry offset ["
+                         << odometryOffsetX << ", " << odometryOffsetY << "].");
+                }
+                pose.x += odometryOffsetX;
+                pose.y += odometryOffsetY;
                 hasPose = true;
                 {
                     std::lock_guard<std::mutex> stateLock(stateMtx);

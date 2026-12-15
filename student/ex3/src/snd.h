@@ -10,6 +10,7 @@ class SNDNavigation {
 		bool isRisingGapSafe(Gap* pRisingGap, int iValleyDir, std::vector<double> fullLP, double fScanRes, double fMaxRange, double R);
 		bool isFilterClear(int iCenterSector, double width, double forwardLength, bool bDoRearCheck, std::vector<double> fullLP, double angRes, bool bPrint);
 		void GoTo(double aX, double aY, double aYaw, bool slowDown);
+		void setOdometryOffset(double offsetX, double offsetY);
       
 	private:
 		CRobotClient &robot;
@@ -24,6 +25,8 @@ class SNDNavigation {
 		double fScanRes;
 		int iNumLPs;
 		int iNumSectors;
+		double odometryOffsetX;
+		double odometryOffsetY;
     
 		// Position2dProxy *odo;
 		// Position2dProxy *global;
