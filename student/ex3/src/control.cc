@@ -565,23 +565,28 @@ bool CControl::detectCylinder(const CPose &pose,
     const double jumpDistSqLimit = kCylinderJumpDistance * kCylinderJumpDistance;
 
     std::vector<SensorPoint2D> currentCluster;
+    bool clusterTouchesFovBoundary = false;
+    bool prevBeamOutOfFov = true;
     bool hasBestCandidate = false;
     double bestCenterSensorX = 0.0;
     double bestCenterSensorY = 0.0;
     double bestRmsError = kCylinderMaxRmsError + 1.0;
 
-    auto evaluateCluster = [&]() {
-        double centerX = 0.0;
-        double centerY = 0.0;
-        double rmsError = 0.0;
-        if (fitKnownRadiusCircle(currentCluster, kCylinderRadius, centerX, centerY, rmsError) &&
-            rmsError < bestRmsError) {
-            hasBestCandidate = true;
-            bestCenterSensorX = centerX;
-            bestCenterSensorY = centerY;
-            bestRmsError = rmsError;
+    auto evaluateCluster = [&](bool endsAtFovBoundary) {
+        if (!clusterTouchesFovBoundary && !endsAtFovBoundary) {
+            double centerX = 0.0;
+            double centerY = 0.0;
+            double rmsError = 0.0;
+            if (fitKnownRadiusCircle(currentCluster, kCylinderRadius, centerX, centerY, rmsError) &&
+                rmsError < bestRmsError) {
+                hasBestCandidate = true;
+                bestCenterSensorX = centerX;
+                bestCenterSensorY = centerY;
+                bestRmsError = rmsError;
+            }
         }
         currentCluster.clear();
+        clusterTouchesFovBoundary = false;
     };
 
     for (std::size_t beamIndex = 0; beamIndex < scan.range.size(); ++beamIndex) {
@@ -589,13 +594,15 @@ bool CControl::detectCylinder(const CPose &pose,
             laserSensorConfiguration.minAngle +
             static_cast<double>(beamIndex) * laserSensorConfiguration.angularResolution);
         if (std::abs(relativeAngle) > kMaxLaserHalfAngleRadians) {
-            evaluateCluster();
+            evaluateCluster(true);
+            prevBeamOutOfFov = true;
             continue;
         }
 
         const double beamRange = scan.range[beamIndex];
         if (!std::isfinite(beamRange) || beamRange <= kMinLaserRange || beamRange >= maxHitRange) {
-            evaluateCluster();
+            evaluateCluster(false);
+            prevBeamOutOfFov = false;
             continue;
         }
 
@@ -606,12 +613,16 @@ bool CControl::detectCylinder(const CPose &pose,
             const double deltaX = point.x - prevPoint.x;
             const double deltaY = point.y - prevPoint.y;
             if (deltaX * deltaX + deltaY * deltaY > jumpDistSqLimit) {
-                evaluateCluster();
+                evaluateCluster(false);
             }
         }
+        if (currentCluster.empty()) {
+            clusterTouchesFovBoundary = prevBeamOutOfFov;
+        }
+        prevBeamOutOfFov = false;
         currentCluster.push_back(point);
     }
-    evaluateCluster();
+    evaluateCluster(true);
 
     if (!hasBestCandidate) {
         return false;
@@ -682,7 +693,7 @@ void CControl::handleApproachState(SNDNavigation &snd,
                                    bool &stoppedAtEnd) {
     if (gotScan) {
         updateMap(pose, scan);
-        trackCylinderFromScan(pose, scan, canvas, false);
+        trackCylinderFromScan(pose, scan, canvas, kApproachCylinderTrackMargin);
 
         if (consumePlanUpdate(currentPath, currentFrontiers, seenPlanVersion, explorationDone)) {
             waypointIndex = (currentPath.size() > 1) ? 1 : 0;
@@ -725,18 +736,18 @@ void CControl::handleApproachState(SNDNavigation &snd,
 bool CControl::trackCylinderFromScan(const CPose &pose,
                                      const CLaserScan &scan,
                                      CCanvas &canvas,
-                                     bool restrictToTracked) {
+                                     double maxTrackJumpMeters) {
     double detectedX = 0.0;
     double detectedY = 0.0;
     if (!detectCylinder(pose, scan, detectedX, detectedY)) {
         return false;
     }
 
-    if (restrictToTracked) {
+    if (maxTrackJumpMeters > 0.0) {
         double trackedX = 0.0;
         double trackedY = 0.0;
         if (getCylinderPosition(trackedX, trackedY) &&
-            std::hypot(detectedX - trackedX, detectedY - trackedY) > kPushCylinderTrackMargin) {
+            std::hypot(detectedX - trackedX, detectedY - trackedY) > maxTrackJumpMeters) {
             return false;
         }
     }
@@ -792,7 +803,7 @@ void CControl::handleAlignBehindState(const CPose &pose,
                                       const std::vector<std::pair<int, int> > &currentFrontiers) {
     if (gotScan) {
         updateMap(pose, scan);
-        trackCylinderFromScan(pose, scan, canvas, true);
+        trackCylinderFromScan(pose, scan, canvas, kPushCylinderTrackMargin);
         renderMapAndPlan(canvas, map, pose, laserSensorConfiguration, currentPath, currentFrontiers);
     }
 
@@ -853,7 +864,7 @@ void CControl::handlePushState(const CPose &pose,
     bool updatedFromLaser = false;
     if (gotScan) {
         updateMap(pose, scan);
-        updatedFromLaser = trackCylinderFromScan(pose, scan, canvas, true);
+        updatedFromLaser = trackCylinderFromScan(pose, scan, canvas, kPushCylinderTrackMargin);
     }
 
     double cylinderX = 0.0;

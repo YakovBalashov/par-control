@@ -209,13 +209,12 @@ namespace imr {
 
         /**
             Detects and updates the tracked cylinder position and magenta overlay from a scan.
-            When restrictToTracked is true, rejects detections farther than kPushCylinderTrackMargin
-            from the current tracked position.
+            Rejects detections farther than maxTrackJumpMeters from the current tracked position.
         */
         bool trackCylinderFromScan(const CPose &pose,
                                    const CLaserScan &scan,
                                    CCanvas &canvas,
-                                   bool restrictToTracked);
+                                   double maxTrackJumpMeters);
 
         /**
             Computes the desired robot heading and signed offsets relative to the push line C -> T.

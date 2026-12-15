@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-constexpr bool kIsSimulation = true;
+constexpr bool kIsSimulation = false;
 constexpr bool kExplorationOnly = false;
 
 // Occupancy grid dimensions
@@ -26,8 +26,8 @@ constexpr double kOccupiedThreshold = 0.65;
 constexpr double kMinLaserRange = 0.05;
 constexpr double kMaxRangeMargin = 0.05;
 constexpr double kSimulationLaserMaxRange = 5.0;
-constexpr double kRealWorldLaserMaxRange = 10.0;
-constexpr double kLaserAngleRangeDegrees = 270.0;
+constexpr double kRealWorldLaserMaxRange = 5.0;
+constexpr double kLaserAngleRangeDegrees = 180.0;
 
 // Map constants
 constexpr int kStraightCost = 10;
@@ -43,7 +43,7 @@ constexpr int kExplorationSleepUs = 1500000;
 // Cylinder detection & push parameters
 constexpr double kPushTargetWorldX = 8.0;
 constexpr double kPushTargetWorldY = 8.0;
-constexpr double kCylinderRadius = 0.30;
+constexpr double kCylinderRadius = 0.4;
 constexpr double kCylinderJumpDistance = 0.12;
 constexpr std::size_t kCylinderMinPoints = 6;
 constexpr double kCylinderMinChordLength = 0.25;
@@ -70,6 +70,7 @@ constexpr double kPushCrossTrackGain = 1.2;
 constexpr double kPushMaxCrossTrackAngle = 0.14;
 constexpr double kPushOrbitFadeDistance = 0.35;
 constexpr double kPushRotateInPlaceThreshold = 0.40;
+constexpr double kApproachCylinderTrackMargin = 0.50;
 constexpr double kPushCylinderTrackMargin = 0.40;
 constexpr double kPushMaxLateralOffset = 0.45;
 constexpr double kPushMinForwardCylinderOffset = 0.12;
