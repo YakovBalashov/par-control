@@ -178,7 +178,7 @@ namespace {
             canvas.setRobotCircle(robotGridX, robotGridY, kRobotInflationRadiusCells, Color::Green);
         }
 
-        if (sensorConfig.valid && sensorConfig.maxRange > 0.0) {
+        if (sensorConfig.valid && kLaserMaxRange > 0.0) {
             double sensorWorldX = 0.0;
             double sensorWorldY = 0.0;
             computeSensorWorldPosition(pose, sensorConfig, sensorWorldX, sensorWorldY);
@@ -187,7 +187,7 @@ namespace {
             if (map.inBounds(sensorGridX, sensorGridY)) {
                 canvas.setLaserFov(sensorGridX,
                                    sensorGridY,
-                                   sensorConfig.maxRange / kCellSize,
+                                   kLaserMaxRange / kCellSize,
                                    pose.heading,
                                    kMaxLaserHalfAngleRadians,
                                    Color::Cyan);
@@ -548,7 +548,7 @@ bool CControl::detectCylinder(const CPose &pose,
         return false;
     }
 
-    const double maxHitRange = laserSensorConfiguration.maxRange - kMaxRangeMargin;
+    const double maxHitRange = kLaserMaxRange - kMaxRangeMargin;
     const double jumpDistSqLimit = kCylinderJumpDistance * kCylinderJumpDistance;
 
     std::vector<SensorPoint2D> currentCluster;
@@ -960,7 +960,7 @@ void CControl::extractRayEndpoints(const CPose &pose,
     rays.clear();
     rays.reserve(scan.range.size());
 
-    const double maxHitRange = laserSensorConfiguration.maxRange - kMaxRangeMargin;
+    const double maxHitRange = kLaserMaxRange - kMaxRangeMargin;
     for (std::size_t beamIndex = 0; beamIndex < scan.range.size(); ++beamIndex) {
         const double relativeAngle = normalizeAngleRadians(
             laserSensorConfiguration.minAngle +
@@ -975,7 +975,7 @@ void CControl::extractRayEndpoints(const CPose &pose,
         }
         const bool isObstacleHit = (beamRange < maxHitRange);
         if (!isObstacleHit) {
-            beamRange = laserSensorConfiguration.maxRange;
+            beamRange = kLaserMaxRange;
         }
 
         const double worldBeamAngle = pose.heading + relativeAngle;

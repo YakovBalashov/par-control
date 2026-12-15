@@ -25,6 +25,8 @@ constexpr double kOccupiedThreshold = 0.65;
 // Laser scan filtering thresholds [m, deg]
 constexpr double kMinLaserRange = 0.05;
 constexpr double kMaxRangeMargin = 0.05;
+constexpr double kSimulationLaserMaxRange = 5.0;
+constexpr double kRealWorldLaserMaxRange = 10.0;
 constexpr double kLaserAngleRangeDegrees = 270.0;
 
 // Map constants
@@ -76,5 +78,7 @@ constexpr double kTargetCrossHalfSizeCells = 5.0;
 // Dynamically Calculate Parameters
 constexpr int kGridWidth = kIsSimulation ? kSimulationGridWidth : kRealWorldGridWidth;
 constexpr int kGridHeight = kIsSimulation ? kSimulationGridHeight : kRealWorldGridHeight;
+constexpr double kLaserMaxRange =
+    kIsSimulation ? kSimulationLaserMaxRange : kRealWorldLaserMaxRange;
 constexpr double kMaxLaserHalfAngleRadians =
     (kLaserAngleRangeDegrees * 0.5) * (3.14159265358979323846 / 180.0);

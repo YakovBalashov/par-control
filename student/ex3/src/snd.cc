@@ -46,6 +46,7 @@
 #include "gap_and_valley.h"
 #include "snd.h"
 #include "logging.h"
+#include "../setup.h"
 
 
 // Use gDebug to set verbosity of output, -1 for silent, 0 for hardly any output, 5 for normal debug
@@ -214,11 +215,9 @@ bool SNDNavigation::init() {
   bool res = robot.getLaserSensorConfiguration(lacfg);
 
 
-    fMaxRange = lacfg.maxRange;
+    fMaxRange = kLaserMaxRange;
 		fScanRes = lacfg.angularResolution;
 		iNumLPs = lacfg.scanSampleCount;
-		
-		if(fMaxRange == -1) fMaxRange = 10; 
 
 		DEBUG("Starting SND driver");
 		DEBUG("Robot radius: " << R << "; obstacle_avoid_dist " << safetyDistMax << "; fMaxRange " << fMaxRange);
